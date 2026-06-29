@@ -1,0 +1,2270 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Premium Audiovisualizer & Waveform Editor ULTRA PRO Max +</title>
+    <!-- Tailwind CSS tyylittelyä varten -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter ja hienot fontit -->
+    <link href="https://fonts.googleapis.com/css2?family=Courier+Prime&family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Playpen+Sans:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0b0f19;
+        }
+        /* Hienot siirtymät valikoiden supistumiselle */
+        .collapse-content {
+            transition: max-height 0.3s ease-out, padding 0.3s ease-out;
+            max-height: 600px;
+        }
+        .collapse-content.collapsed {
+            max-height: 0 !important;
+            padding-top: 0 !important;
+            padding-bottom: 0 !important;
+            overflow: hidden;
+            border-color: transparent !important;
+        }
+        /* Normaalitila: canvas säilyttää tarkan pikselileveytensä ja rullaa sivusuunnassa */
+        #canvas-scroll-container {
+            width: 100%;
+            overflow-x: auto !important; /* Rullaus normaalitilassa */
+            overflow-y: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: flex-start;
+        }
+        #waveform-canvas {
+            display: block;
+            max-width: none !important;
+        }
+        /* Kokonäyttötilan tyylit horisontaalitilaan (Pakotetaan sovitus ilman scrollia) */
+        #canvas-scroll-container:fullscreen {
+            width: 100vw !important;
+            height: 100vh !important;
+            background-color: #090d16 !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            padding: 1.5rem !important;
+            overflow: hidden !important; /* Ei scrollia kokonäytössä */
+        }
+        #canvas-scroll-container:fullscreen canvas {
+            max-width: 100% !important;
+            max-height: 75vh !important;
+        }
+        /* Kokonäytön X-painike ja ohjauspaneeli näkyviin vain kokonäyttötilassa */
+        #fs-close-btn, #fs-controls {
+            display: none;
+        }
+        #canvas-scroll-container:fullscreen #fs-close-btn {
+            display: flex !important;
+            position: absolute !important;
+            top: 1.5rem !important;
+            right: 1.5rem !important;
+            z-index: 999999 !important;
+        }
+        #canvas-scroll-container:fullscreen #fs-controls {
+            display: flex !important;
+            position: absolute !important;
+            bottom: 2rem !important;
+            left: 50% !important;
+            transform: translateX(-50%) !important;
+            z-index: 999999 !important;
+        }
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #111827;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #374151;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #4b5563;
+        }
+    </style>
+</head>
+<body class="text-slate-100 min-h-screen flex flex-col">
+
+    <!-- TYÖKALUPALKKI -->
+    <header class="bg-[#111827]/95 border-b border-slate-800 sticky top-0 z-50 backdrop-blur-md p-4 shadow-2xl">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
+            
+            <!-- Logoteksti -->
+            <div class="flex items-center gap-3">
+                <span class="text-base font-bold bg-gradient-to-r from-pink-500 via-violet-500 to-cyan-400 bg-clip-text text-transparent tracking-wider">WAVE-PRO ULTRA</span>
+            </div>
+
+            <!-- Audion lataus -->
+            <div class="flex items-center gap-2">
+                <label class="bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-medium px-3 py-2 rounded-lg cursor-pointer transition text-xs shadow-md">
+                    📁 Lataa audio
+                    <input type="file" id="audio-upload" accept="audio/*" class="hidden">
+                </label>
+                <span id="file-name" class="text-xs text-slate-400 max-w-[120px] truncate font-mono">Esimerkkiaalto</span>
+            </div>
+
+            <!-- Presets-pudotusvalikko -->
+            <div class="flex items-center gap-2 bg-slate-900/60 p-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400 text-[10px] uppercase font-bold tracking-wider">Presetit:</span>
+                <select id="select-preset" class="bg-slate-800 text-slate-200 border border-slate-700 rounded px-2 py-1 text-[11px] focus:outline-none">
+                    <option value="">-- Valitse teema --</option>
+                    <option value="goldfire">🔥 Gold and Fire</option>
+                    <option value="cyberpunk">🌌 Cyberpunk Neon</option>
+                    <option value="ocean">🌊 Deep Ocean</option>
+                    <option value="forest">🌿 Forest Mist</option>
+                    <option value="retro">🌅 Retro Synth</option>
+                    <option value="aurora">🌌 Nordic Aurora</option>
+                    <option value="vintage">📻 Vintage Vinyl</option>
+                    <option value="goth">🖤 Industrial Goth</option>
+                    <option value="pastelsky">☁️ Pastel Sky</option>
+                </select>
+            </div>
+
+            <!-- Soittimen painikkeet ja Koko näyttö -->
+            <div class="flex items-center bg-slate-800/80 p-1 rounded-lg border border-slate-700 gap-1">
+                <button id="btn-prev" class="hover:bg-slate-700 text-sky-400 p-2 rounded transition-all" title="Kelaa taaksepäin 5s">
+                    <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+                </button>
+                <button id="btn-play" class="hover:bg-slate-700 text-emerald-400 p-2 rounded transition-all" title="Toista">
+                    <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                </button>
+                <button id="btn-pause" class="hover:bg-slate-700 text-amber-400 p-2 rounded transition-all" title="Tauko">
+                    <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                </button>
+                <button id="btn-stop" class="hover:bg-slate-700 text-rose-500 p-2 rounded transition-all" title="Pysäytä">
+                    <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg>
+                </button>
+                <button id="btn-next" class="hover:bg-slate-700 text-sky-400 p-2 rounded transition-all" title="Siirry eteenpäin 5s">
+                    <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6zm9-12h2v12h-2z"/></svg>
+                </button>
+                <div class="w-px h-5 bg-slate-700 mx-1"></div>
+                <button id="btn-fullscreen" class="hover:bg-slate-700 text-sky-400 px-2.5 py-1.5 rounded transition text-xs font-semibold flex items-center gap-1" title="Koko näyttö">
+                    🖥️ Koko näyttö
+                </button>
+            </div>
+
+            <!-- Vieritysruuvi -->
+            <div class="flex items-center gap-2 bg-slate-900/60 p-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400 text-[10px] uppercase font-bold tracking-wider">Vieritys:</span>
+                <div id="dial-knob-container" class="relative flex items-center justify-center cursor-ns-resize select-none" title="Siirrä näkymää pyörittämällä">
+                    <div id="dial-knob" class="w-9 h-9 rounded-full bg-gradient-to-b from-slate-700 to-slate-900 border border-slate-600 flex items-center justify-center relative shadow-xl transition-transform duration-75">
+                        <div class="absolute inset-0.5 rounded-full border border-slate-600/30 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-slate-800 via-slate-900 to-slate-950"></div>
+                        <div id="dial-marker" class="absolute w-1.5 h-1.5 rounded-full bg-cyan-400 top-1 left-1/2 -translate-x-1/2 shadow-[0_0_8px_#22d3ee]"></div>
+                        <div class="w-4 h-4 rounded-full bg-slate-900 border border-slate-800 shadow flex items-center justify-center z-10">
+                            <div class="w-1.5 h-1.5 rounded-full bg-slate-700 shadow-inner"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Zoomausruuvi -->
+            <div class="flex items-center gap-2 bg-slate-900/60 p-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400 text-[10px] uppercase font-bold tracking-wider">Zoomaus:</span>
+                <div id="zoom-knob-container" class="relative flex items-center justify-center cursor-ns-resize select-none" title="Säädä zoomausta pyörittämällä">
+                    <div id="zoom-knob" class="w-9 h-9 rounded-full bg-gradient-to-b from-slate-700 to-slate-900 border border-slate-600 flex items-center justify-center relative shadow-xl transition-transform duration-75">
+                        <div class="absolute inset-0.5 rounded-full border border-slate-600/30 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-slate-800 via-slate-900 to-slate-950"></div>
+                        <div id="zoom-marker" class="absolute w-1.5 h-1.5 rounded-full bg-pink-500 top-1 left-1/2 -translate-x-1/2 shadow-[0_0_8px_#ec4899]"></div>
+                        <div class="w-4 h-4 rounded-full bg-slate-900 border border-slate-800 shadow flex items-center justify-center z-10">
+                            <div class="w-1.5 h-1.5 rounded-full bg-slate-700 shadow-inner"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- JSON & LRC Save / Load -->
+            <div class="flex items-center gap-2 bg-slate-900/60 p-1.5 rounded-lg border border-slate-800">
+                <button id="btn-save-json" class="bg-slate-800 hover:bg-slate-700 text-sky-400 text-[11px] px-2.5 py-1.5 rounded font-medium border border-slate-700 transition" title="Tallenna projekti JSON-muodossa">
+                    💾 JSON
+                </button>
+                <label class="bg-slate-800 hover:bg-slate-700 text-emerald-400 text-[11px] px-2.5 py-1.5 rounded font-medium border border-slate-700 cursor-pointer transition" title="Lataa projekti JSON-tiedostosta">
+                    📂 JSON
+                    <input type="file" id="json-upload" accept=".json" class="hidden">
+                </label>
+                <label class="bg-slate-800 hover:bg-slate-700 text-pink-400 text-[11px] px-2.5 py-1.5 rounded font-medium border border-slate-700 cursor-pointer transition" title="Lataa lyriikat LRC-tiedostosta">
+                    🎵 LRC
+                    <input type="file" id="lrc-upload" accept=".lrc" class="hidden">
+                </label>
+            </div>
+
+            <!-- Kuvan vienti -->
+            <div class="flex items-center gap-2">
+                <button id="btn-add-comment" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs px-3 py-2 rounded-lg transition">
+                    💬 Kommentti
+                </button>
+                <button id="btn-download-png" class="bg-indigo-600/30 hover:bg-indigo-600/50 text-indigo-300 border border-indigo-500/30 text-xs px-3 py-2 rounded-lg transition font-medium">
+                    PNG
+                </button>
+                <button id="btn-download-jpg" class="bg-violet-600/30 hover:bg-violet-600/50 text-violet-300 border border-violet-500/30 text-xs px-3 py-2 rounded-lg transition font-medium">
+                    JPG
+                </button>
+            </div>
+
+        </div>
+    </header>
+
+    <!-- PÄÄALUE & KANVAASI -->
+    <main class="flex-1 flex flex-col items-center p-4 max-w-7xl mx-auto w-full gap-4">
+        
+        <!-- Käyttövihjeet -->
+        <div class="text-xs text-slate-400 flex flex-wrap gap-4 justify-center text-center">
+            <span>💡 <strong>Tuplaklikkaa</strong> aaltomuotoa lisätäksesi kommentin.</span>
+            <span>🖱️ Käytä <strong>hiiren rullaa</strong> tai nipistä kosketusnäytöllä zoomausta varten.</span>
+            <span>📱 <strong>Koko näyttö</strong> sovittaa kuvan kerralla ruutuun ilman vieritystä kääntäen sen vaakaan.</span>
+        </div>
+
+        <!-- Kanvaasin säiliö -->
+        <div id="canvas-scroll-container" class="rounded-2xl border border-slate-800 bg-[#0c101d] shadow-2xl relative p-4">
+            
+            <!-- Kokonäyttötilan SULKUPAINIKE (X) -->
+            <button id="fs-close-btn" class="hidden bg-slate-900/90 hover:bg-slate-800 text-slate-100 px-3.5 py-2.5 rounded-full border border-slate-700 transition font-bold text-sm shadow-2xl flex items-center justify-center w-10 h-10" title="Sulje koko näyttö">
+                ✕
+            </button>
+
+            <!-- Kokonäyttötilan TOISTOPANEELI -->
+            <div id="fs-controls" class="hidden bg-[#0c101d]/90 border border-slate-800 px-4 py-2 rounded-full shadow-2xl items-center gap-3 backdrop-blur-md">
+                <button id="btn-fs-prev" class="text-sky-400 p-2 hover:bg-slate-800 rounded transition-all">⏮️</button>
+                <button id="btn-fs-play" class="text-emerald-400 p-2 hover:bg-slate-800 rounded transition-all">▶️</button>
+                <button id="btn-fs-pause" class="text-amber-400 p-2 hover:bg-slate-800 rounded transition-all">⏸️</button>
+                <button id="btn-fs-stop" class="text-rose-500 p-2 hover:bg-slate-800 rounded transition-all">⏹️</button>
+                <button id="btn-fs-next" class="text-sky-400 p-2 hover:bg-slate-800 rounded transition-all">⏭️</button>
+            </div>
+            
+            <canvas id="waveform-canvas" class="cursor-pointer block transition-shadow"></canvas>
+        </div>
+
+        <!-- ALAPUOLEN DASHBOARD-PANEELIT -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 w-full">
+            
+            <!-- PANEL 1: SÄÄDÖT & KOMMENTIT -->
+            <div class="flex flex-col gap-4">
+                
+                <!-- 1. MITAT, GRADIENTIT & SUORITUSKYKY -->
+                <div class="bg-slate-900/50 rounded-xl border border-slate-800/80 overflow-hidden flex flex-col text-xs">
+                    <button onclick="toggleSection('sec-dimensions', 'btn-arrow-1')" class="w-full flex justify-between items-center bg-slate-900/80 p-3 text-xs font-semibold text-slate-300 hover:bg-slate-900 transition">
+                        <span>📐 1. MITAT & GRADIENTIT</span>
+                        <span id="btn-arrow-1" class="transition-transform duration-200">▲</span>
+                    </button>
+                    <div id="sec-dimensions" class="collapse-content p-3 space-y-3">
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <div class="flex items-center justify-between"><label>Leveys:</label><span id="val-width" class="text-slate-400 font-mono">1200 px</span></div>
+                                <input type="range" id="slider-width" min="600" max="4000" value="1200" class="w-full h-1 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-500">
+                            </div>
+                            <div>
+                                <div class="flex items-center justify-between"><label>Korkeus:</label><span id="val-height" class="text-slate-400 font-mono">350 px</span></div>
+                                <input type="range" id="slider-height" min="150" max="800" value="350" class="w-full h-1 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-500">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2 pt-1">
+                            <div>
+                                <label class="block mb-1 text-slate-400">Gradientin suunta:</label>
+                                <select id="select-gradient-dir" class="w-full bg-slate-800 text-slate-200 border border-slate-700 rounded p-1 text-[11px] focus:outline-none">
+                                    <option value="vertical">Pystysuuntainen (Vertical)</option>
+                                    <option value="horizontal">Vaakasuuntainen (Horizontal)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <div class="flex items-center justify-between"><label>Hehkun voimakkuus:</label><span id="val-glow" class="text-slate-400 font-mono">15 px</span></div>
+                                <input type="range" id="slider-glow" min="0" max="40" value="15" class="w-full h-1 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-500">
+                            </div>
+                        </div>
+
+                        <!-- Amplitudin ja esikatselun tarkkuuden säädin -->
+                        <div class="grid grid-cols-2 gap-2 pt-1 border-t border-slate-800/40">
+                            <div>
+                                <div class="flex items-center justify-between">
+                                    <label class="text-slate-400">Amplitudin säädin:</label>
+                                    <span id="val-amplitude" class="text-indigo-400 font-mono">1.0x</span>
+                                </div>
+                                <input type="range" id="slider-amplitude" min="0.1" max="4.0" step="0.1" value="1.0" class="w-full h-1 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-500" title="Säätää aaltomuodon esitystä korkeammaksi tai matalammaksi. Ei vaikuta audioon.">
+                            </div>
+                            <div>
+                                <div class="flex items-center justify-between">
+                                    <label class="text-slate-400">Esikatselun laatu:</label>
+                                    <span id="val-render-quality" class="text-indigo-400 font-mono">1.0x</span>
+                                </div>
+                                <input type="range" id="slider-render-quality" min="0.25" max="2.0" step="0.25" value="1.0" class="w-full h-1 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-500">
+                            </div>
+                        </div>
+
+                        <!-- Taustavärin valinta sekä taustan poiston nappi -->
+                        <div class="flex justify-between items-center pt-2 border-t border-slate-800/40">
+                            <span class="text-slate-400">Kanvaasin taustaväri:</span>
+                            <div class="flex items-center gap-2">
+                                <label class="flex items-center gap-1 cursor-pointer">
+                                    <input type="checkbox" id="check-canvas-bg" class="rounded bg-slate-800 border-slate-700 text-indigo-500 focus:ring-0">
+                                    <span class="text-[10px] text-slate-300">Ota käyttöön</span>
+                                </label>
+                                <input type="color" id="color-canvas-bg" value="#0c101d" title="Valitse taustaväri" class="w-5 h-5 rounded border-0 cursor-pointer bg-transparent">
+                            </div>
+                        </div>
+
+                        <div class="flex justify-between items-center pt-2 border-t border-slate-800/60">
+                            <span class="text-slate-400">Värit (3) & hehku:</span>
+                            <div class="flex items-center gap-1.5">
+                                <input type="color" id="color-1" value="#ff007f" title="Ylä/Alku" class="w-5 h-5 rounded border-0 cursor-pointer bg-transparent">
+                                <input type="color" id="color-2" value="#7c3aed" title="Keskikohta" class="w-5 h-5 rounded border-0 cursor-pointer bg-transparent">
+                                <input type="color" id="color-3" value="#06b6d4" title="Ala/Loppu" class="w-5 h-5 rounded border-0 cursor-pointer bg-transparent">
+                                <span class="text-slate-500">|</span>
+                                <input type="color" id="color-glow" value="#7c3aed" title="Hehkun väri" class="w-5 h-5 rounded border-0 cursor-pointer bg-transparent">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. PIKKU-KOPION ASETUKSET -->
+                <div class="bg-slate-900/50 rounded-xl border border-slate-800/80 overflow-hidden flex flex-col text-xs">
+                    <button onclick="toggleSection('sec-mini', 'btn-arrow-2')" class="w-full flex justify-between items-center bg-slate-900/80 p-3 text-xs font-semibold text-slate-300 hover:bg-slate-900 transition">
+                        <span>🔍 2. PIKKU-KOPION ASETUKSET</span>
+                        <span id="btn-arrow-2" class="transition-transform duration-200">▲</span>
+                    </button>
+                    <div id="sec-mini" class="collapse-content p-3 space-y-3">
+                        <div class="flex justify-between items-center pb-2 border-b border-slate-800/60">
+                            <span class="text-slate-400">Pikku-aaltomuoto keskelle:</span>
+                            <button id="btn-toggle-mini" class="bg-indigo-600 hover:bg-indigo-500 text-white font-medium px-3 py-1 rounded transition text-[11px]">
+                                Ota käyttöön
+                            </button>
+                        </div>
+                        <div id="mini-settings-panel" class="space-y-3 opacity-50 pointer-events-none transition-opacity duration-300">
+                            <div class="grid grid-cols-2 gap-2">
+                                <div>
+                                    <div class="flex items-center justify-between"><label>Korkeuskerroin:</label><span id="val-mini-scale" class="text-slate-400 font-mono">30 %</span></div>
+                                    <input type="range" id="slider-mini-scale" min="10" max="60" value="30" class="w-full h-1 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-teal-500">
+                                </div>
+                                <div>
+                                    <div class="flex items-center justify-between"><label>Oma hehkuteho:</label><span id="val-mini-glow" class="text-slate-400 font-mono">10 px</span></div>
+                                    <input type="range" id="slider-mini-glow" min="0" max="30" value="10" class="w-full h-1 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-teal-500">
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-between gap-2 pt-1">
+                                <div class="flex gap-1.5 items-center">
+                                    <span class="text-slate-400">Värit (3):</span>
+                                    <input type="color" id="mini-color-1" value="#ffffff" class="w-5 h-5 rounded border-0 cursor-pointer bg-transparent">
+                                    <input type="color" id="mini-color-2" value="#93c5fd" class="w-5 h-5 rounded border-0 cursor-pointer bg-transparent">
+                                    <input type="color" id="mini-color-3" value="#2563eb" class="w-5 h-5 rounded border-0 cursor-pointer bg-transparent">
+                                </div>
+                                <div class="flex gap-1 items-center">
+                                    <span class="text-slate-400">Hehku:</span>
+                                    <input type="color" id="mini-color-glow" value="#3b82f6" class="w-5 h-5 rounded border-0 cursor-pointer bg-transparent">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. KOMMENTTIEN HALLINTA & TYYLIT -->
+                <div class="bg-[#111827]/80 rounded-xl border border-slate-800 p-4 shadow-lg flex flex-col gap-4">
+                    <!-- Kommenttien listaus -->
+                    <div>
+                        <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3 flex items-center gap-2">
+                            💬 Kommenttien hallinta <span id="comment-count" class="bg-slate-800 text-[10px] text-slate-300 px-2 py-0.5 rounded-full font-mono">0</span>
+                        </h2>
+                        <div id="comment-list-container" class="space-y-2 max-h-[160px] overflow-y-auto pr-2">
+                            <p class="text-xs text-slate-500 italic text-center py-4" id="no-comments-msg">Ei kommentteja. Tuplaklikkaa kanvaasia tai lataa LRC!</p>
+                        </div>
+                    </div>
+
+                    <!-- Kommenttien muotoilu-osio -->
+                    <div class="border-t border-slate-800 pt-3">
+                        <h3 class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-2 flex items-center gap-1">✏️ Kommenttien fontti- & kupla-asetukset</h3>
+                        
+                        <div class="grid grid-cols-2 gap-2 text-[11px]">
+                            <div>
+                                <label class="block mb-1 text-slate-500 text-[9px]">Fonttiperhe:</label>
+                                <select id="select-font-family" class="w-full bg-slate-800 text-slate-200 border border-slate-700 rounded p-1 text-[10px] focus:outline-none">
+                                    <option value="sans-serif">Modern Sans-Serif</option>
+                                    <option value="'Courier Prime', monospace">Retro Monospace</option>
+                                    <option value="'Playfair Display', serif">Elegant Serif</option>
+                                    <option value="'Playpen Sans', cursive">Käsiala / Cursive</option>
+                                </select>
+                            </div>
+                            <div>
+                                <div class="flex items-center justify-between text-[9px]"><label>Koko (px):</label><span id="val-font-size" class="text-slate-400 font-mono">12 px</span></div>
+                                <input type="range" id="slider-font-size" min="9" max="24" value="12" class="w-full h-1 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-pink-500">
+                            </div>
+                        </div>
+
+                        <!-- Kierto ja oman fontin lataus -->
+                        <div class="grid grid-cols-2 gap-2 text-[11px] mt-2 pt-2 border-t border-slate-800/40">
+                            <div>
+                                <label class="block mb-1 text-slate-500 text-[9px]">Lataa oma fontti (.ttf, .otf, .woff):</label>
+                                <label class="block w-full bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded p-1 text-center cursor-pointer text-[10px] transition font-medium">
+                                    🔤 Valitse tiedosto
+                                    <input type="file" id="font-upload" accept=".ttf,.otf,.woff,.woff2" class="hidden">
+                                </label>
+                            </div>
+                            <div>
+                                <div class="flex items-center justify-between text-[9px]">
+                                    <label>Kommentin kierto:</label>
+                                    <span id="val-comment-rotation" class="text-pink-400 font-mono">0°</span>
+                                </div>
+                                <input type="range" id="slider-comment-rotation" min="0" max="360" step="15" value="0" class="w-full h-1 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-pink-500" title="90 astetta asettaa kommentin vertikaaliseksi täsmälleen aikajanakohtaan.">
+                            </div>
+                        </div>
+
+                        <!-- Taustan poisto & värivalitsin -->
+                        <div class="grid grid-cols-2 gap-2 text-[11px] mt-2 pt-2 border-t border-slate-800/40">
+                            <div class="flex items-center">
+                                <label class="flex items-center gap-1.5 cursor-pointer">
+                                    <input type="checkbox" id="check-comment-bg" checked class="rounded bg-slate-800 border-slate-700 text-pink-500 focus:ring-0">
+                                    <span class="text-slate-400 text-[10px]">Näytä kuplan tausta</span>
+                                </label>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span class="text-slate-500 text-[9px]">Taustaväri:</span>
+                                <input type="color" id="color-comment-bg" value="#0f172a" class="w-5 h-5 rounded border-0 cursor-pointer bg-transparent" title="Kommenttikuplan taustaväri">
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 mt-2 border-t border-slate-800/60 text-[10px]">
+                            <div class="flex items-center gap-3">
+                                <label class="flex items-center gap-1 cursor-pointer">
+                                    <input type="checkbox" id="check-font-bold" checked class="rounded bg-slate-800 border-slate-700 text-pink-500 focus:ring-0">
+                                    <span>Lihavointi</span>
+                                </label>
+                                <label class="flex items-center gap-1 cursor-pointer">
+                                    <input type="checkbox" id="check-font-italic" class="rounded bg-slate-800 border-slate-700 text-pink-500 focus:ring-0">
+                                    <span>Kursivointi</span>
+                                </label>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-slate-500 text-[9px]">Tekstiväri:</span>
+                                <input type="color" id="color-font-text" value="#f8fafc" class="w-5 h-5 rounded border-0 cursor-pointer bg-transparent">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- PANEL 2: RAKENNE -->
+            <div class="bg-[#111827]/80 rounded-xl border border-slate-800 p-4 shadow-lg flex flex-col">
+                <div class="flex justify-between items-center mb-3">
+                    <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+                        🎵 Rakenneosiot (Verse, Chorus...) <span id="section-count" class="bg-slate-800 text-[10px] text-slate-300 px-2 py-0.5 rounded-full font-mono">0</span>
+                    </h2>
+                    <button id="btn-add-section" class="bg-indigo-600/30 hover:bg-indigo-600/50 text-indigo-300 border border-indigo-500/30 text-[10px] px-2 py-1 rounded transition">
+                        + Lisää
+                    </button>
+                </div>
+                <div id="section-list-container" class="space-y-2 max-h-[300px] overflow-y-auto pr-2">
+                    <p class="text-xs text-slate-500 italic text-center py-4" id="no-sections-msg">Ei luotuja osioita vielä.</p>
+                </div>
+            </div>
+
+            <!-- PANEL 3: TAAJUUSVÄRIT (Hz) -->
+            <div class="bg-[#111827]/80 rounded-xl border border-slate-800 p-4 shadow-lg flex flex-col">
+                <div class="flex justify-between items-center mb-3">
+                    <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+                        📊 Spektrogrammi Hz-väritys <span id="hz-count" class="bg-slate-800 text-[10px] text-slate-300 px-2 py-0.5 rounded-full font-mono">0</span>
+                    </h2>
+                    <button id="btn-add-hz" class="bg-teal-600/30 hover:bg-teal-600/50 text-teal-300 border border-teal-500/30 text-[10px] px-2 py-1 rounded transition">
+                        + Lisää Hz-väri
+                    </button>
+                </div>
+                <div id="hz-list-container" class="space-y-2 max-h-[300px] overflow-y-auto pr-2">
+                    <p class="text-xs text-slate-500 italic text-center py-4" id="no-hz-msg">Ei luotuja taajuusvärejä vielä.</p>
+                </div>
+            </div>
+
+        </div>
+
+    </main>
+
+    <footer class="p-4 text-center text-xs text-slate-600 border-t border-slate-900">
+        Premium Waveform Editor ULTRA PRO Max + &copy; 2026
+    </footer>
+
+    <!-- JAVASCRIPT -->
+    <script>
+        // HTML-Elementit
+        const audioUpload = document.getElementById('audio-upload');
+        const jsonUpload = document.getElementById('json-upload');
+        const lrcUpload = document.getElementById('lrc-upload');
+        const fontUpload = document.getElementById('font-upload');
+        const fileNameSpan = document.getElementById('file-name');
+        const canvas = document.getElementById('waveform-canvas');
+        const canvasContainer = document.getElementById('canvas-scroll-container');
+        const fsCloseBtn = document.getElementById('fs-close-btn');
+        
+        const btnPrev = document.getElementById('btn-prev');
+        const btnPlay = document.getElementById('btn-play');
+        const btnPause = document.getElementById('btn-pause');
+        const btnStop = document.getElementById('btn-stop');
+        const btnNext = document.getElementById('btn-next');
+        const btnFullscreen = document.getElementById('btn-fullscreen');
+        const btnAddComment = document.getElementById('btn-add-comment');
+        const btnSaveJson = document.getElementById('btn-save-json');
+        const btnDownloadPng = document.getElementById('btn-download-png');
+        const btnDownloadJpg = document.getElementById('btn-download-jpg');
+
+        const sliderWidth = document.getElementById('slider-width');
+        const sliderHeight = document.getElementById('slider-height');
+        const sliderGlow = document.getElementById('slider-glow');
+        const selectGradientDir = document.getElementById('select-gradient-dir');
+        const sliderRenderQuality = document.getElementById('slider-render-quality');
+        const sliderAmplitude = document.getElementById('slider-amplitude');
+
+        const valWidth = document.getElementById('val-width');
+        const valHeight = document.getElementById('val-height');
+        const valGlow = document.getElementById('val-glow');
+        const valRenderQuality = document.getElementById('val-render-quality');
+        const valAmplitude = document.getElementById('val-amplitude');
+
+        // Taustavärin hallinta
+        const checkCanvasBg = document.getElementById('check-canvas-bg');
+        const colorCanvasBg = document.getElementById('color-canvas-bg');
+
+        // Presetit
+        const selectPreset = document.getElementById('select-preset');
+
+        // Päävärit
+        const color1 = document.getElementById('color-1');
+        const color2 = document.getElementById('color-2');
+        const color3 = document.getElementById('color-3');
+        const colorGlow = document.getElementById('color-glow');
+
+        // Pikku-kopio
+        const btnToggleMini = document.getElementById('btn-toggle-mini');
+        const miniSettingsPanel = document.getElementById('mini-settings-panel');
+        const sliderMiniScale = document.getElementById('slider-mini-scale');
+        const sliderMiniGlow = document.getElementById('slider-mini-glow');
+        const valMiniScale = document.getElementById('val-mini-scale');
+        const valMiniGlow = document.getElementById('val-mini-glow');
+        const miniColor1 = document.getElementById('mini-color-1');
+        const miniColor2 = document.getElementById('mini-color-2');
+        const miniColor3 = document.getElementById('mini-color-3');
+        const miniColorGlow = document.getElementById('mini-color-glow');
+
+        // Fontit & kommenttien tyylit
+        const selectFontFamily = document.getElementById('select-font-family');
+        const sliderFontSize = document.getElementById('slider-font-size');
+        const valFontSize = document.getElementById('val-font-size');
+        const checkFontBold = document.getElementById('check-font-bold');
+        const checkFontItalic = document.getElementById('check-font-italic');
+        const colorFontText = document.getElementById('color-font-text');
+        
+        // Kommenttikuplat, kierto ja taustanhallinta
+        const sliderCommentRotation = document.getElementById('slider-comment-rotation');
+        const valCommentRotation = document.getElementById('val-comment-rotation');
+        const checkCommentBg = document.getElementById('check-comment-bg');
+        const colorCommentBg = document.getElementById('color-comment-bg');
+
+        // Listat
+        const commentListContainer = document.getElementById('comment-list-container');
+        const noCommentsMsg = document.getElementById('no-comments-msg');
+        const commentCountSpan = document.getElementById('comment-count');
+
+        const btnAddSection = document.getElementById('btn-add-section');
+        const sectionListContainer = document.getElementById('section-list-container');
+        const noSectionsMsg = document.getElementById('no-sections-msg');
+        const sectionCountSpan = document.getElementById('section-count');
+
+        const btnAddHz = document.getElementById('btn-add-hz');
+        const hzListContainer = document.getElementById('hz-list-container');
+        const noHzMsg = document.getElementById('no-hz-msg');
+        const hzCountSpan = document.getElementById('hz-count');
+
+        // Sovelluksen sisäinen tila
+        let audioCtx = null;
+        let audioBuffer = null;
+        let audioElement = new Audio();
+        let isPlaying = false;
+        let zoom = 1.0;
+        let baseWidth = parseInt(sliderWidth.value);
+        let baseHeight = parseInt(sliderHeight.value);
+        let glowSize = parseInt(sliderGlow.value);
+        let gradientDirection = selectGradientDir.value;
+        let amplitudeScale = parseFloat(sliderAmplitude.value); 
+        
+        // Esipiirretty välimuistikangas suorituskyvyn optimoimiseksi
+        const offscreenCanvas = document.createElement('canvas');
+        const offscreenCtx = offscreenCanvas.getContext('2d');
+        let isOffscreenDirty = true; 
+
+        function markOffscreenDirty() {
+            isOffscreenDirty = true;
+        }
+        
+        // Pikkukopio
+        let showMiniWaveform = false;
+        let miniScale = parseInt(sliderMiniScale.value) / 100;
+        let miniGlowSize = parseInt(sliderMiniGlow.value);
+
+        // Kommentit
+        let comments = [
+            { ratioX: 0.12, ratioY: 0.25, text: "Upea intro! 🔥", time: 0 },
+            { ratioX: 0.44, ratioY: 0.15, text: "Matalat bassot 🎧", time: 0 },
+            { ratioX: 0.85, ratioY: 0.75, text: "Upea loppuhimmennys ✨", time: 0 }
+        ];
+
+        // Rakenneosiot (Verse, Chorus jne.)
+        let songSections = [
+            { startRatio: 0.0, endRatio: 0.2, label: "Intro", color: "#3b82f6" },
+            { startRatio: 0.2, endRatio: 0.5, label: "Verse", color: "#10b981" },
+            { startRatio: 0.5, endRatio: 0.8, label: "Chorus", color: "#ef4444" },
+            { startRatio: 0.8, endRatio: 1.0, label: "Outro", color: "#8b5cf6" }
+        ];
+
+        // Taajuuspohjainen Hz-väritys
+        let hzRanges = [
+            { minHz: 20, maxHz: 250, color: "#f43f5e", threshold: 0.0, label: "Basso" },
+            { minHz: 4000, maxHz: 20000, color: "#10b981", threshold: 0.0, label: "Diskantti" }
+        ];
+
+        let colSpectrograms = []; 
+        let cachedPeaks = null;
+        let cachedPeaksWidth = 0;
+        let isDraggingPlayhead = false;
+        let touchStartDist = 0;
+        let initialZoom = 1;
+
+        // Vieritys- ja zoomausruuvien tilat
+        let dialRotation = 0; 
+        let isDraggingDial = false;
+        let startY = 0;
+        let startX = 0;
+
+        let zoomRotation = 0;
+        let isDraggingZoomDial = false;
+        let startZoomY = 0;
+        let startZoomX = 0;
+
+        // Varmuuskopiot muokkaustilan arvoille
+        let savedBaseWidth = null;
+        let savedBaseHeight = null;
+        let savedZoom = null;
+
+        // EXPAND / COLLAPSE FUNKTIO
+        function toggleSection(sectionId, arrowId) {
+            const content = document.getElementById(sectionId);
+            const arrow = document.getElementById(arrowId);
+            content.classList.toggle('collapsed');
+            arrow.textContent = content.classList.contains('collapsed') ? '▼' : '▲';
+        }
+
+        // ALUSTUS JA AUTOMAATTINEN DYNAMIC LIST -SYNKKI
+        window.addEventListener('load', () => {
+            initListsAndDemos();
+        });
+
+        function initListsAndDemos() {
+            updateCanvasSize();
+            updateCommentList();
+            updateSectionList();
+            updateHzList();
+            if (!audioBuffer) {
+                generateDummySpectrogram(baseWidth * zoom);
+            }
+            drawWaveform();
+        }
+
+        // MITAT & GRAADIENTIT KUUNTELIJAT
+        sliderWidth.addEventListener('input', () => {
+            baseWidth = parseInt(sliderWidth.value);
+            valWidth.textContent = `${baseWidth} px`;
+            markOffscreenDirty();
+            updateCanvasSize();
+            if (audioBuffer) analyzeFrequencyContent(baseWidth * zoom);
+            else generateDummySpectrogram(baseWidth * zoom);
+            drawWaveform();
+        });
+
+        sliderHeight.addEventListener('input', () => {
+            baseHeight = parseInt(sliderHeight.value);
+            valHeight.textContent = `${baseHeight} px`;
+            markOffscreenDirty();
+            updateCanvasSize();
+            drawWaveform();
+        });
+
+        sliderGlow.addEventListener('input', () => {
+            glowSize = parseInt(sliderGlow.value);
+            valGlow.textContent = `${glowSize} px`;
+            markOffscreenDirty();
+            drawWaveform();
+        });
+
+        selectGradientDir.addEventListener('change', () => {
+            gradientDirection = selectGradientDir.value;
+            markOffscreenDirty();
+            drawWaveform();
+        });
+
+        sliderAmplitude.addEventListener('input', () => {
+            amplitudeScale = parseFloat(sliderAmplitude.value);
+            valAmplitude.textContent = `${amplitudeScale.toFixed(1)}x`;
+            markOffscreenDirty();
+            drawWaveform();
+        });
+
+        sliderRenderQuality.addEventListener('input', () => {
+            valRenderQuality.textContent = `${sliderRenderQuality.value}x`;
+            markOffscreenDirty();
+            updateCanvasSize();
+            if (audioBuffer) analyzeFrequencyContent(baseWidth * zoom);
+            else generateDummySpectrogram(baseWidth * zoom);
+            drawWaveform();
+        });
+
+        checkCanvasBg.addEventListener('change', () => {
+            markOffscreenDirty();
+            drawWaveform();
+        });
+
+        colorCanvasBg.addEventListener('input', () => {
+            markOffscreenDirty();
+            drawWaveform();
+        });
+
+        // PIKKUKOPIO
+        btnToggleMini.addEventListener('click', () => {
+            showMiniWaveform = !showMiniWaveform;
+            if (showMiniWaveform) {
+                btnToggleMini.textContent = "Piilota";
+                btnToggleMini.classList.replace('bg-indigo-600', 'bg-rose-600');
+                btnToggleMini.classList.replace('hover:bg-indigo-500', 'hover:bg-rose-500');
+                miniSettingsPanel.classList.remove('opacity-50', 'pointer-events-none');
+            } else {
+                btnToggleMini.textContent = "Ota käyttöön";
+                btnToggleMini.classList.replace('bg-rose-600', 'bg-indigo-600');
+                btnToggleMini.classList.replace('hover:bg-rose-500', 'hover:bg-indigo-500');
+                miniSettingsPanel.classList.add('opacity-50', 'pointer-events-none');
+            }
+            markOffscreenDirty();
+            drawWaveform();
+        });
+
+        sliderMiniScale.addEventListener('input', () => {
+            miniScale = parseInt(sliderMiniScale.value) / 100;
+            valMiniScale.textContent = `${sliderMiniScale.value} %`;
+            markOffscreenDirty();
+            drawWaveform();
+        });
+
+        sliderMiniGlow.addEventListener('input', () => {
+            miniGlowSize = parseInt(sliderMiniGlow.value);
+            valMiniGlow.textContent = `${miniGlowSize} px`;
+            markOffscreenDirty();
+            drawWaveform();
+        });
+
+        // FONTTI- JA KOMMENTTISÄÄTIMET
+        selectFontFamily.addEventListener('change', () => drawWaveform());
+        sliderFontSize.addEventListener('input', () => {
+            valFontSize.textContent = `${sliderFontSize.value} px`;
+            drawWaveform();
+        });
+        checkFontBold.addEventListener('change', () => drawWaveform());
+        checkFontItalic.addEventListener('change', () => drawWaveform());
+        colorFontText.addEventListener('input', () => drawWaveform());
+
+        // Kierto, taustaväri ja näkyvyys
+        sliderCommentRotation.addEventListener('input', () => {
+            valCommentRotation.textContent = `${sliderCommentRotation.value}°`;
+            drawWaveform();
+        });
+        checkCommentBg.addEventListener('change', () => drawWaveform());
+        colorCommentBg.addEventListener('input', () => drawWaveform());
+
+        // LIVE-VÄRIPÄIVITYKSET
+        [color1, color2, color3, colorGlow, miniColor1, miniColor2, miniColor3, miniColorGlow].forEach(colorPicker => {
+            colorPicker.addEventListener('input', () => {
+                markOffscreenDirty();
+                drawWaveform();
+            });
+        });
+
+        // LASKETAAN RENDERÖINTITARKKUUS KOHTEESTA RIIPPUEN
+        function getDpr(isExporting = false) {
+            if (isExporting) return 3; 
+            if (document.fullscreenElement) return window.devicePixelRatio || 1; 
+            
+            const qualityScale = parseFloat(sliderRenderQuality.value) || 1.0;
+            return (window.devicePixelRatio || 1) * qualityScale;
+        }
+
+        // KANVAASIN KOON PÄIVITYS
+        function updateCanvasSize() {
+            const dpr = getDpr();
+            const w = baseWidth * zoom;
+            const h = baseHeight;
+            
+            canvas.width = w * dpr;
+            canvas.height = h * dpr;
+            
+            canvas.style.width = `${w}px`;
+            canvas.style.height = `${h}px`;
+        }
+
+        // DYNAAMINEN KOKONÄYTÖN MITTOJEN LASKENTAFUNKTIO
+        function handleFullscreenResize() {
+            if (document.fullscreenElement) {
+                zoom = 1.0;
+                baseWidth = window.innerWidth - 64; 
+                baseHeight = window.innerHeight - 150; 
+
+                markOffscreenDirty();
+                updateCanvasSize();
+                if (audioBuffer) analyzeFrequencyContent(baseWidth * zoom);
+                else generateDummySpectrogram(baseWidth * zoom);
+                drawWaveform();
+            }
+        }
+
+        // Kuunnellaan ikkunan koon muutoksia ja päivitetään resoluutio livenä
+        window.addEventListener('resize', handleFullscreenResize);
+        window.addEventListener('orientationchange', () => {
+            setTimeout(handleFullscreenResize, 200);
+        });
+
+        // KOKONÄYTTÖÖN SIIRTYMINEN
+        btnFullscreen.addEventListener('click', () => {
+            if (!document.fullscreenElement) {
+                savedBaseWidth = baseWidth;
+                savedBaseHeight = baseHeight;
+                savedZoom = zoom;
+
+                canvasContainer.requestFullscreen().then(() => {
+                    if (screen.orientation && screen.orientation.lock) {
+                        screen.orientation.lock('landscape').catch(() => {});
+                    }
+                }).catch(err => {
+                    alert(`Kokonäyttövirhe: ${err.message}`);
+                });
+            } else {
+                document.exitFullscreen();
+            }
+        });
+
+        // KOKONÄYTÖN SULKUNAPPI (✕)
+        fsCloseBtn.addEventListener('click', () => {
+            if (document.fullscreenElement) {
+                document.exitFullscreen();
+            }
+        });
+
+        // KOKONÄYTÖSTÄ PALAUTUMINEN
+        document.addEventListener('fullscreenchange', () => {
+            const isFS = document.fullscreenElement !== null;
+            
+            if (isFS) {
+                fsCloseBtn.classList.remove('hidden');
+                handleFullscreenResize();
+            } else {
+                fsCloseBtn.classList.add('hidden');
+                
+                // Palautetaan tila-arvot takaisin heti poistuttaessa
+                if (savedBaseWidth !== null) {
+                    baseWidth = savedBaseWidth;
+                    baseHeight = savedBaseHeight;
+                    zoom = savedZoom;
+                    
+                    savedBaseWidth = null;
+                    savedBaseHeight = null;
+                    savedZoom = null;
+                }
+                
+                markOffscreenDirty();
+                setTimeout(() => {
+                    updateCanvasSize();
+                    if (audioBuffer) analyzeFrequencyContent(baseWidth * zoom);
+                    else generateDummySpectrogram(baseWidth * zoom);
+                    drawWaveform();
+                }, 150);
+            }
+        });
+
+        // OMAN FONTIN LATAUKSEN REKISTERÖINTI
+        fontUpload.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const fontName = 'CustomFont_' + Date.now();
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                const fontFace = new FontFace(fontName, evt.target.result);
+                fontFace.load().then(function(loadedFace) {
+                    document.fonts.add(loadedFace);
+                    
+                    const opt = document.createElement('option');
+                    opt.value = fontName;
+                    opt.textContent = `Oma: ${file.name.substring(0, 15)}...`;
+                    selectFontFamily.appendChild(opt);
+                    selectFontFamily.value = fontName;
+                    
+                    drawWaveform();
+                }).catch(err => {
+                    alert("Fontin latauksessa tapahtui virhe: " + err.message);
+                });
+            };
+            reader.readAsArrayBuffer(file);
+        });
+
+        // --- PRESETS-TOIMINNALLISUUDEN ALUSTUS ---
+        window.presets = {};
+        window.registerWaveformPreset = function(id, data) {
+            window.presets[id] = data;
+            if (selectPreset.value === id) {
+                applyPreset(data);
+            }
+        };
+
+        function applyPreset(preset) {
+            if (!preset) return;
+            
+            // Aaltomuodon päävärit
+            if (preset.color1 !== undefined) color1.value = preset.color1;
+            if (preset.color2 !== undefined) color2.value = preset.color2;
+            if (preset.color3 !== undefined) color3.value = preset.color3;
+            if (preset.glowColor !== undefined) colorGlow.value = preset.glowColor;
+            if (preset.glowSize !== undefined) {
+                glowSize = preset.glowSize;
+                sliderGlow.value = glowSize;
+                valGlow.textContent = `${glowSize} px`;
+            }
+            if (preset.gradientDirection !== undefined) {
+                gradientDirection = preset.gradientDirection;
+                selectGradientDir.value = gradientDirection;
+            }
+            if (preset.amplitudeScale !== undefined) {
+                amplitudeScale = preset.amplitudeScale;
+                sliderAmplitude.value = amplitudeScale;
+                valAmplitude.textContent = `${amplitudeScale.toFixed(1)}x`;
+            }
+            if (preset.renderQuality !== undefined) {
+                sliderRenderQuality.value = preset.renderQuality;
+                valRenderQuality.textContent = `${preset.renderQuality}x`;
+            }
+
+            // Kanvaasin tausta
+            if (preset.showCanvasBg !== undefined) {
+                checkCanvasBg.checked = preset.showCanvasBg;
+            }
+            if (preset.canvasBgColor !== undefined) {
+                colorCanvasBg.value = preset.canvasBgColor;
+            }
+            
+            // Pikku-aaltomuoto keskelle
+            if (preset.showMiniWaveform !== undefined) {
+                showMiniWaveform = preset.showMiniWaveform;
+                if (showMiniWaveform) {
+                    btnToggleMini.textContent = "Piilota";
+                    btnToggleMini.className = "bg-rose-600 hover:bg-rose-500 text-white font-medium px-3 py-1 rounded transition text-[11px]";
+                    miniSettingsPanel.classList.remove('opacity-50', 'pointer-events-none');
+                } else {
+                    btnToggleMini.textContent = "Ota käyttöön";
+                    btnToggleMini.className = "bg-indigo-600 hover:bg-indigo-500 text-white font-medium px-3 py-1 rounded transition text-[11px]";
+                    miniSettingsPanel.classList.add('opacity-50', 'pointer-events-none');
+                }
+            }
+            if (preset.miniScale !== undefined) {
+                miniScale = preset.miniScale;
+                sliderMiniScale.value = Math.round(miniScale * 100);
+                valMiniScale.textContent = `${sliderMiniScale.value} %`;
+            }
+            if (preset.miniColor1 !== undefined) miniColor1.value = preset.miniColor1;
+            if (preset.miniColor2 !== undefined) miniColor2.value = preset.miniColor2;
+            if (preset.miniColor3 !== undefined) miniColor3.value = preset.miniColor3;
+            if (preset.miniGlowColor !== undefined) miniColorGlow.value = preset.miniGlowColor;
+            if (preset.miniGlowSize !== undefined) {
+                miniGlowSize = preset.miniGlowSize;
+                sliderMiniGlow.value = miniGlowSize;
+                valMiniGlow.textContent = `${miniGlowSize} px`;
+            }
+
+            // Kommenttien fontit ja tyylit
+            if (preset.commentFontFamily !== undefined) {
+                selectFontFamily.value = preset.commentFontFamily;
+            }
+            if (preset.commentFontSize !== undefined) {
+                sliderFontSize.value = preset.commentFontSize;
+                valFontSize.textContent = `${preset.commentFontSize} px`;
+            }
+            if (preset.commentIsBold !== undefined) {
+                checkFontBold.checked = preset.commentIsBold;
+            }
+            if (preset.commentIsItalic !== undefined) {
+                checkFontItalic.checked = preset.commentIsItalic;
+            }
+            if (preset.commentTextColor !== undefined) {
+                colorFontText.value = preset.commentTextColor;
+            }
+            if (preset.commentRotation !== undefined) {
+                sliderCommentRotation.value = preset.commentRotation;
+                valCommentRotation.textContent = `${preset.commentRotation}°`;
+            }
+            if (preset.showCommentBg !== undefined) {
+                checkCommentBg.checked = preset.showCommentBg;
+            }
+            if (preset.commentBgColor !== undefined) {
+                colorCommentBg.value = preset.commentBgColor;
+            }
+
+            // Rakenneosiot (songSections)
+            if (preset.songSections !== undefined) {
+                songSections = JSON.parse(JSON.stringify(preset.songSections));
+                updateSectionList();
+            }
+
+            // Spektrogrammi Hz-värit (hzRanges)
+            if (preset.hzRanges !== undefined) {
+                hzRanges = JSON.parse(JSON.stringify(preset.hzRanges));
+                updateHzList();
+            }
+
+            markOffscreenDirty();
+            drawWaveform();
+        }
+
+        selectPreset.addEventListener('change', (e) => {
+            const val = e.target.value;
+            if (!val) return;
+
+            // Yritetään ladata teema paikallisesta js-tiedostosta dynaamisen skriptin avulla
+            if (window.presets && window.presets[val]) {
+                applyPreset(window.presets[val]);
+            } else {
+                const script = document.createElement('script');
+                script.src = `preset-${val}.js`;
+                
+                script.onload = () => {
+                    if (window.presets && window.presets[val]) {
+                        applyPreset(window.presets[val]);
+                    } else {
+                        console.error(`Preset-tiedosto ladattiin, mutta preset-tunnusta '${val}' ei rekisteröity.`);
+                    }
+                };
+                
+                script.onerror = () => {
+                    console.error(`Preset-tiedostoa 'preset-${val}.js' ei voitu ladata paikallisesti.`);
+                };
+                
+                document.body.appendChild(script);
+            }
+        });
+
+        // LRC TIEDOSTON PARSIMINEN JA LYRIIKKATUKI
+        function parseLrc(text) {
+            const lines = text.split(/\r?\n/);
+            const lrcComments = [];
+            const timeRegex = /\[(\d+):(\d+(?:\.\d+)?)\]/g;
+            
+            for (let line of lines) {
+                line = line.trim();
+                if (!line) continue;
+                
+                const matches = [...line.matchAll(timeRegex)];
+                if (matches.length === 0) continue;
+                
+                const lyricText = line.replace(timeRegex, '').trim();
+                if (!lyricText) continue;
+                
+                for (const match of matches) {
+                    const minutes = parseInt(match[1], 10);
+                    const seconds = parseFloat(match[2]);
+                    const totalSeconds = minutes * 60 + seconds;
+                    
+                    lrcComments.push({
+                        time: totalSeconds,
+                        text: lyricText
+                    });
+                }
+            }
+            return lrcComments;
+        }
+
+        function addLrcToComments(lrcList) {
+            const duration = audioBuffer ? audioBuffer.duration : (audioElement.duration || 180);
+            
+            lrcList.forEach(item => {
+                const ratioX = Math.min(1.0, Math.max(0.0, item.time / duration));
+                comments.push({
+                    ratioX: ratioX,
+                    ratioY: 0.5, 
+                    time: item.time, 
+                    text: item.text
+                });
+            });
+            
+            updateCommentList();
+            drawWaveform();
+        }
+
+        function recalculateCommentRatios() {
+            const duration = audioBuffer ? audioBuffer.duration : (audioElement.duration || 180);
+            comments.forEach(comment => {
+                if (comment.time !== undefined && comment.time > 0) {
+                    comment.ratioX = Math.min(1.0, Math.max(0.0, comment.time / duration));
+                }
+            });
+        }
+
+        lrcUpload.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                const parsed = parseLrc(evt.target.result);
+                if (parsed.length > 0) {
+                    addLrcToComments(parsed);
+                } else {
+                    alert("LRC-tiedostosta ei löytynyt lyriikoita.");
+                }
+            };
+            reader.readAsText(file);
+        });
+
+
+        // --- VIERITYSRUUVIN LOGIIKKA ---
+        const dialContainer = document.getElementById('dial-knob-container');
+        const dialKnob = document.getElementById('dial-knob');
+
+        function handleDialScroll(delta) {
+            const scrollMultiplier = 2.5 * (zoom * 0.8);
+            const scrollAmount = delta * scrollMultiplier;
+            canvasContainer.scrollLeft += scrollAmount;
+        }
+
+        dialContainer.addEventListener('mousedown', (e) => {
+            isDraggingDial = true;
+            startY = e.clientY;
+            startX = e.clientX;
+            document.body.style.cursor = 'ns-resize';
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!isDraggingDial) return;
+            const deltaY = startY - e.clientY;
+            const deltaX = e.clientX - startX;
+            const movement = deltaY + deltaX; 
+
+            const degreesPerPixel = 1.5;
+            const deltaDeg = movement * degreesPerPixel;
+            dialRotation += deltaDeg;
+
+            dialKnob.style.transform = `rotate(${dialRotation}deg)`;
+            handleDialScroll(deltaDeg);
+
+            startY = e.clientY;
+            startX = e.clientX;
+        });
+
+        window.addEventListener('mouseup', () => {
+            if (isDraggingDial) {
+                isDraggingDial = false;
+                document.body.style.cursor = 'default';
+            }
+        });
+
+        dialContainer.addEventListener('touchstart', (e) => {
+            if (e.touches.length === 1) {
+                isDraggingDial = true;
+                startY = e.touches[0].clientY;
+                startX = e.touches[0].clientX;
+            }
+        });
+
+        dialContainer.addEventListener('touchmove', (e) => {
+            if (!isDraggingDial || e.touches.length !== 1) return;
+            e.preventDefault(); 
+            const touch = e.touches[0];
+            const deltaY = startY - touch.clientY;
+            const deltaX = touch.clientX - startX;
+            const movement = deltaY + deltaX;
+
+            const degreesPerPixel = 1.5;
+            const deltaDeg = movement * degreesPerPixel;
+            dialRotation += deltaDeg;
+
+            dialKnob.style.transform = `rotate(${dialRotation}deg)`;
+            handleDialScroll(deltaDeg);
+
+            startY = touch.clientY;
+            startX = touch.clientX;
+        });
+
+        dialContainer.addEventListener('touchend', () => {
+            isDraggingDial = false;
+        });
+
+        dialContainer.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const deltaDeg = e.deltaY * 0.3;
+            dialRotation += deltaDeg;
+            dialKnob.style.transform = `rotate(${dialRotation}deg)`;
+            handleDialScroll(deltaDeg);
+        });
+
+
+        // --- ZOOMAUSRUUVIN LOGIIKKA ---
+        const zoomDialContainer = document.getElementById('zoom-knob-container');
+        const zoomKnob = document.getElementById('zoom-knob');
+
+        function handleZoomDialScroll(delta) {
+            const zoomStep = delta * 0.03;
+            const prevZoom = zoom;
+            zoom = Math.max(1.0, Math.min(15.0, zoom + zoomStep));
+            
+            if (zoom !== prevZoom) {
+                markOffscreenDirty();
+                updateCanvasSize();
+                if (audioBuffer) analyzeFrequencyContent(baseWidth * zoom);
+                else generateDummySpectrogram(baseWidth * zoom);
+                drawWaveform();
+            }
+        }
+
+        zoomDialContainer.addEventListener('mousedown', (e) => {
+            isDraggingZoomDial = true;
+            startZoomY = e.clientY;
+            startZoomX = e.clientX;
+            document.body.style.cursor = 'ns-resize';
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!isDraggingZoomDial) return;
+            const deltaY = startZoomY - e.clientY;
+            const deltaX = e.clientX - startZoomX;
+            const movement = deltaY + deltaX;
+
+            const degreesPerPixel = 1.2;
+            const deltaDeg = movement * degreesPerPixel;
+            zoomRotation += deltaDeg;
+
+            zoomKnob.style.transform = `rotate(${zoomRotation}deg)`;
+            handleZoomDialScroll(deltaDeg);
+
+            startZoomY = e.clientY;
+            startZoomX = e.clientX;
+        });
+
+        window.addEventListener('mouseup', () => {
+            if (isDraggingZoomDial) {
+                isDraggingZoomDial = false;
+                document.body.style.cursor = 'default';
+            }
+        });
+
+        zoomDialContainer.addEventListener('touchstart', (e) => {
+            if (e.touches.length === 1) {
+                isDraggingZoomDial = true;
+                startZoomY = e.touches[0].clientY;
+                startZoomX = e.touches[0].clientX;
+            }
+        });
+
+        zoomDialContainer.addEventListener('touchmove', (e) => {
+            if (!isDraggingZoomDial || e.touches.length !== 1) return;
+            e.preventDefault();
+            const touch = e.touches[0];
+            const deltaY = startZoomY - touch.clientY;
+            const deltaX = touch.clientX - startZoomX;
+            const movement = deltaY + deltaX;
+
+            const degreesPerPixel = 1.2;
+            const deltaDeg = movement * degreesPerPixel;
+            zoomRotation += deltaDeg;
+
+            zoomKnob.style.transform = `rotate(${zoomRotation}deg)`;
+            handleZoomDialScroll(deltaDeg);
+
+            startZoomY = touch.clientY;
+            startZoomX = touch.clientX;
+        });
+
+        zoomDialContainer.addEventListener('touchend', () => {
+            isDraggingZoomDial = false;
+        });
+
+        zoomDialContainer.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const deltaDeg = e.deltaY * -0.3; // Rulla ylös -> zoomaa sisään
+            zoomRotation += deltaDeg;
+            zoomKnob.style.transform = `rotate(${zoomRotation}deg)`;
+            handleZoomDialScroll(deltaDeg);
+        });
+
+
+        // KOKONÄYTÖN SOITTOPAINIKKEIDEN LINKITYS PÄÄPAINIKKEISIIN
+        document.getElementById('btn-fs-play').addEventListener('click', () => btnPlay.click());
+        document.getElementById('btn-fs-pause').addEventListener('click', () => btnPause.click());
+        document.getElementById('btn-fs-stop').addEventListener('click', () => btnStop.click());
+        document.getElementById('btn-fs-prev').addEventListener('click', () => btnPrev.click());
+        document.getElementById('btn-fs-next').addEventListener('click', () => btnNext.click());
+
+        // AUDIO-LATAUS JA FFT-ANALYYSI
+        audioUpload.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            fileNameSpan.textContent = file.name;
+            audioElement.src = URL.createObjectURL(file);
+
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                audioCtx.decodeAudioData(evt.target.result, function(buffer) {
+                    audioBuffer = buffer;
+                    cachedPeaks = null; 
+                    recalculateCommentRatios(); 
+                    markOffscreenDirty();
+                    analyzeFrequencyContent(baseWidth * zoom);
+                    updateCommentList();
+                    drawWaveform();
+                }, function(err) {
+                    alert("Äänitiedoston avaamisessa tapahtui virhe: " + err.message);
+                });
+            };
+            reader.readAsArrayBuffer(file);
+        });
+
+        // TOISTO JA KELAUS
+        btnPlay.addEventListener('click', () => {
+            if (audioElement.src) {
+                audioElement.play();
+                isPlaying = true;
+                requestAnimationFrame(playheadLoop);
+            } else {
+                alert("Lataa ensin äänitiedosto!");
+            }
+        });
+
+        btnPause.addEventListener('click', () => {
+            audioElement.pause();
+            isPlaying = false;
+        });
+
+        btnStop.addEventListener('click', () => {
+            audioElement.pause();
+            audioElement.currentTime = 0;
+            isPlaying = false;
+            drawWaveform();
+        });
+
+        btnPrev.addEventListener('click', () => {
+            if (audioElement.src) {
+                audioElement.currentTime = Math.max(0, audioElement.currentTime - 5);
+                drawWaveform();
+            }
+        });
+
+        btnNext.addEventListener('click', () => {
+            if (audioElement.src) {
+                audioElement.currentTime = Math.min(audioElement.duration, audioElement.currentTime + 5);
+                drawWaveform();
+            }
+        });
+
+        function playheadLoop() {
+            if (isPlaying && !audioElement.paused) {
+                drawWaveform();
+                requestAnimationFrame(playheadLoop);
+            }
+        }
+
+        // --- MATEMAATTINEN FFT ANALYSAATTORI ---
+        function fft(re, im) {
+            const n = re.length;
+            if (n <= 1) return;
+            
+            let limit = 1;
+            let bit = n >> 1;
+            while (limit < n) {
+                for (let i = 0; i < limit; i++) {
+                    if ((i & bit) === 0) {
+                        const j = i | bit;
+                        let tempRe = re[i];
+                        re[i] = re[j];
+                        re[j] = tempRe;
+                        let tempIm = im[i];
+                        im[i] = im[j];
+                        im[j] = tempIm;
+                    }
+                }
+                limit <<= 1;
+                bit >>= 1;
+            }
+            
+            for (let len = 2; len <= n; len <<= 1) {
+                const ang = 2 * Math.PI / len;
+                const wlenRe = Math.cos(ang);
+                const wlenIm = -Math.sin(ang);
+                for (let i = 0; i < n; i += len) {
+                    let wRe = 1;
+                    let wIm = 0;
+                    for (let j = 0; j < len / 2; j++) {
+                        const uRe = re[i + j];
+                        const uIm = im[i + j];
+                        const idx = i + j + len / 2;
+                        const vRe = re[idx] * wRe - im[idx] * wIm;
+                        const vIm = re[idx] * wIm + im[idx] * wRe;
+                        re[i + j] = uRe + vRe;
+                        im[i + j] = uIm + vIm;
+                        re[idx] = uRe - vRe;
+                        im[idx] = uIm - vIm;
+                        
+                        const nextWRe = wRe * wlenRe - wIm * wlenIm;
+                        wIm = wRe * wlenIm + wIm * wlenRe;
+                        wRe = nextWRe;
+                    }
+                }
+            }
+        }
+
+        function analyzeFrequencyContent(width) {
+            if (!audioBuffer) return;
+            colSpectrograms = [];
+            const channelData = audioBuffer.getChannelData(0);
+            const numSamples = channelData.length;
+            const fftSize = 512; 
+            const step = numSamples / width;
+
+            for (let col = 0; col < width; col++) {
+                const centerSample = Math.floor(col * step);
+                const startSample = Math.max(0, centerSample - fftSize / 2);
+                
+                const re = new Float32Array(fftSize);
+                const im = new Float32Array(fftSize);
+                for (let i = 0; i < fftSize; i++) {
+                    const idx = startSample + i;
+                    if (idx < numSamples) {
+                        const windowVal = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (fftSize - 1)));
+                        re[i] = channelData[idx] * windowVal;
+                    }
+                    im[i] = 0;
+                }
+
+                fft(re, im);
+
+                const half = fftSize / 2;
+                const magnitudes = new Float32Array(half);
+                for (let i = 0; i < half; i++) {
+                    magnitudes[i] = Math.sqrt(re[i] * re[i] + im[i] * im[i]);
+                }
+                colSpectrograms.push(magnitudes);
+            }
+        }
+
+        function generateDummySpectrogram(width) {
+            colSpectrograms = [];
+            for (let i = 0; i < width; i++) {
+                const mags = new Float32Array(256);
+                mags[15] = 1; 
+
+                const isBassHit = (Math.floor(i / 50) % 2 === 0) && (i % 50 < 20);
+                if (isBassHit) {
+                    mags[1] = 16; 
+                }
+
+                const isTrebleHit = (i % 12 === 0);
+                if (isTrebleHit) {
+                    mags[130] = 10; 
+                }
+
+                colSpectrograms.push(mags);
+            }
+        }
+
+        // --- MATEMAATTINEN ESIPIIRTOLAITE ---
+        function updateOffscreenBuffer(w, h, dpr, yCenter, peaks) {
+            offscreenCanvas.width = w * dpr;
+            offscreenCanvas.height = h * dpr;
+
+            const oCtx = offscreenCtx;
+            oCtx.save();
+            oCtx.scale(dpr, dpr);
+            oCtx.clearRect(0, 0, w, h);
+
+            // Jos taustaväri on kytketty käyttöön, täytetään se
+            const showBg = checkCanvasBg.checked;
+            if (showBg) {
+                oCtx.fillStyle = colorCanvasBg.value;
+                oCtx.fillRect(0, 0, w, h);
+            }
+
+            // A. RAKENTEELLISET OSIOT
+            songSections.forEach(section => {
+                const xStart = section.startRatio * w;
+                const xEnd = section.endRatio * w;
+                const sectionW = xEnd - xStart;
+
+                oCtx.save();
+                oCtx.fillStyle = section.color;
+                oCtx.globalAlpha = 0.12; 
+                oCtx.fillRect(xStart, 0, sectionW, h);
+
+                oCtx.globalAlpha = 0.35;
+                oCtx.strokeStyle = section.color;
+                oCtx.lineWidth = 1;
+                oCtx.beginPath();
+                oCtx.moveTo(xStart, 0); oCtx.lineTo(xStart, h);
+                oCtx.moveTo(xEnd, 0); oCtx.lineTo(xEnd, h);
+                oCtx.stroke();
+
+                oCtx.globalAlpha = 0.8;
+                oCtx.fillStyle = section.color;
+                oCtx.font = "bold 9px system-ui, sans-serif";
+                oCtx.fillText(section.label.toUpperCase(), xStart + 6, 16);
+                oCtx.restore();
+            });
+
+            // B. PÄÄAALTOMUODON ERÄAJO
+            oCtx.save();
+            let mainGradient;
+            if (gradientDirection === 'horizontal') {
+                mainGradient = oCtx.createLinearGradient(0, 0, w, 0);
+            } else {
+                mainGradient = oCtx.createLinearGradient(0, 0, 0, h);
+            }
+            mainGradient.addColorStop(0, color1.value);
+            mainGradient.addColorStop(0.5, color2.value);
+            mainGradient.addColorStop(1, color3.value);
+
+            if (glowSize > 0) {
+                oCtx.shadowBlur = glowSize;
+                oCtx.shadowColor = colorGlow.value;
+            }
+
+            oCtx.beginPath();
+            for (let i = 0; i < w; i++) {
+                const peak = peaks[i] || { min: 0, max: 0 };
+                // Kerrotaan huiput amplitudin säätimellä
+                const yTop = (1 + (peak.max * amplitudeScale)) * yCenter;
+                const yBottom = (1 + (peak.min * amplitudeScale)) * yCenter;
+                oCtx.moveTo(i, yTop);
+                oCtx.lineTo(i, yBottom);
+            }
+            oCtx.strokeStyle = mainGradient;
+            oCtx.lineWidth = 1;
+            oCtx.stroke(); 
+
+            // C. TAAJUUSVÄRITYKSEN ERÄAJO
+            const logMin = Math.log10(20);
+            const logMax = Math.log10(20000);
+            const getLogRatio = (hz) => (Math.log10(Math.max(20, hz)) - logMin) / (logMax - logMin);
+
+            const rangeLines = hzRanges.map(() => []);
+
+            for (let i = 0; i < w; i++) {
+                if (colSpectrograms[i]) {
+                    const peak = peaks[i] || { min: 0, max: 0 };
+                    // Skaalataan myös spectrogram taajuusmittaa amplitudin säätimen mukaisesti
+                    const yTop = (1 + (peak.max * amplitudeScale)) * yCenter;
+                    const colAmp = yCenter - yTop;
+
+                    const mags = colSpectrograms[i];
+                    const sampleRate = audioBuffer ? audioBuffer.sampleRate : 44100;
+                    const fftSize = mags.length * 2;
+
+                    let totalEnergy = 0;
+                    for (let b = 0; b < mags.length; b++) totalEnergy += mags[b];
+
+                    if (totalEnergy > 0) {
+                        hzRanges.forEach((range, rangeIdx) => {
+                            const startBin = Math.max(0, Math.round(range.minHz * fftSize / sampleRate));
+                            const endBin = Math.min(mags.length - 1, Math.round(range.maxHz * fftSize / sampleRate));
+
+                            let bandEnergy = 0;
+                            for (let b = startBin; b <= endBin; b++) {
+                                bandEnergy += mags[b];
+                            }
+
+                            const ratio = bandEnergy / totalEnergy;
+                            if (ratio > range.threshold) {
+                                const ratioMin = getLogRatio(range.minHz);
+                                const ratioMax = getLogRatio(range.maxHz);
+
+                                const yStartTop = yCenter - ratioMin * colAmp;
+                                const yEndTop = yCenter - ratioMax * colAmp;
+                                const yStartBottom = yCenter + ratioMin * colAmp;
+                                const yEndBottom = yCenter + ratioMax * colAmp;
+
+                                rangeLines[rangeIdx].push({ x: i, y1: yStartTop, y2: yEndTop });
+                                rangeLines[rangeIdx].push({ x: i, y1: yStartBottom, y2: yEndBottom });
+                            }
+                        });
+                    }
+                }
+            }
+
+            hzRanges.forEach((range, rangeIdx) => {
+                const lines = rangeLines[rangeIdx];
+                if (lines.length > 0) {
+                    oCtx.save();
+                    oCtx.beginPath();
+                    for (let j = 0; j < lines.length; j++) {
+                        oCtx.moveTo(lines[j].x, lines[j].y1);
+                        oCtx.lineTo(lines[j].x, lines[j].y2);
+                    }
+                    oCtx.strokeStyle = range.color;
+                    oCtx.lineWidth = 1;
+                    oCtx.stroke();
+                    oCtx.restore();
+                }
+            });
+
+            oCtx.shadowBlur = 0;
+            oCtx.globalAlpha = 0.15;
+            oCtx.strokeStyle = '#ffffff';
+            oCtx.stroke();
+            oCtx.restore();
+
+            // D. PIKKUKOPIO KESKELLE
+            if (showMiniWaveform) {
+                oCtx.save();
+                let miniGrad;
+                if (gradientDirection === 'horizontal') {
+                    miniGrad = oCtx.createLinearGradient(0, 0, w, 0);
+                } else {
+                    miniGrad = oCtx.createLinearGradient(0, h * (0.5 - miniScale/2), 0, h * (0.5 + miniScale/2));
+                }
+                miniGrad.addColorStop(0, miniColor1.value);
+                miniGrad.addColorStop(0.5, miniColor2.value);
+                miniGrad.addColorStop(1, miniColor3.value);
+
+                oCtx.beginPath();
+                const ampFactor = yCenter * miniScale * amplitudeScale;
+
+                for (let i = 0; i < w; i++) {
+                    const peak = peaks[i] || { min: 0, max: 0 };
+                    const y = yCenter + (peak.max * ampFactor);
+                    if (i === 0) oCtx.moveTo(i, y);
+                    else oCtx.lineTo(i, y);
+                }
+                for (let i = w - 1; i >= 0; i--) {
+                    const peak = peaks[i] || { min: 0, max: 0 };
+                    const y = yCenter + (peak.min * ampFactor);
+                    oCtx.lineTo(i, y);
+                }
+                oCtx.closePath();
+
+                if (miniGlowSize > 0) {
+                    oCtx.shadowBlur = miniGlowSize;
+                    oCtx.shadowColor = miniColorGlow.value;
+                }
+                oCtx.fillStyle = miniGrad;
+                oCtx.fill();
+                oCtx.restore();
+            }
+
+            oCtx.restore();
+            isOffscreenDirty = false;
+        }
+
+        // HUIPPUJEN LASKENTA JA APUFUNKTIOT
+        function getPeaks(width) {
+            if (!audioBuffer) return [];
+            if (cachedPeaks && cachedPeaksWidth === width) {
+                return cachedPeaks;
+            }
+            const channelData = audioBuffer.getChannelData(0);
+            const step = Math.floor(channelData.length / width);
+            const peaks = [];
+
+            for (let i = 0; i < width; i++) {
+                let min = 0;
+                let max = 0;
+                const start = i * step;
+                const end = Math.min(start + step, channelData.length);
+
+                for (let j = start; j < end; j++) {
+                    const val = channelData[j];
+                    if (val > max) max = val;
+                    else if (val < min) min = val;
+                }
+                peaks.push({ min, max });
+            }
+            cachedPeaks = peaks;
+            cachedPeaksWidth = width;
+            return peaks;
+        }
+
+        function generateDummyPeaks(width) {
+            const peaks = [];
+            for (let i = 0; i < width; i++) {
+                const val1 = Math.sin(i * 0.02) * 0.4;
+                const val2 = Math.cos(i * 0.05) * 0.3;
+                const val3 = Math.sin(i * 0.1) * 0.15;
+                const max = Math.max(0.04, Math.abs(val1 + val2 + val3));
+                peaks.push({ min: -max, max: max });
+            }
+            return peaks;
+        }
+
+        // PUHEKUPLAN PIIRTÄMINEN
+        function drawCommentBubble(ctx, text, x, y) {
+            ctx.save();
+            
+            let styleStr = "";
+            if (checkFontBold.checked) styleStr += "bold ";
+            if (checkFontItalic.checked) styleStr += "italic ";
+            ctx.font = `${styleStr}${sliderFontSize.value}px ${selectFontFamily.value}`;
+
+            const textWidth = ctx.measureText(text).width;
+            const padX = 8;
+            const bubbleW = textWidth + padX * 2;
+            const fontSize = parseInt(sliderFontSize.value);
+            const bubbleH = fontSize + 12;
+
+            const rotationDeg = parseInt(sliderCommentRotation.value) || 0;
+            const rad = rotationDeg * Math.PI / 180;
+
+            ctx.translate(x, y);
+            ctx.rotate(rad);
+
+            const bx = -bubbleW / 2;
+            const by = -bubbleH - 8;
+
+            const isBgVisible = checkCommentBg.checked;
+
+            if (isBgVisible) {
+                ctx.shadowBlur = 6;
+                ctx.shadowColor = 'rgba(0,0,0,0.6)';
+                ctx.fillStyle = colorCommentBg.value;
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+                ctx.lineWidth = 1;
+
+                ctx.beginPath();
+                ctx.roundRect(bx, by, bubbleW, bubbleH, 6);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.shadowBlur = 0;
+                ctx.beginPath();
+                ctx.moveTo(-5, -8);
+                ctx.lineTo(5, -8);
+                ctx.lineTo(0, -3);
+                ctx.closePath();
+                ctx.fillStyle = colorCommentBg.value;
+                ctx.fill();
+                ctx.stroke();
+            } else {
+                ctx.shadowBlur = 4;
+                ctx.shadowColor = 'rgba(0,0,0,1)';
+            }
+
+            ctx.fillStyle = colorFontText.value;
+            ctx.textBaseline = 'middle';
+            ctx.textAlign = 'center';
+            ctx.fillText(text, 0, by + bubbleH / 2 + 1);
+            
+            ctx.restore();
+        }
+
+        // KANVAASIN PÄÄPIIRTÄMINEN
+        function drawWaveform(isExporting = false, exportFormat = 'png') {
+            const ctx = canvas.getContext('2d');
+            const dpr = getDpr(isExporting);
+            
+            const w = baseWidth * zoom;
+            const h = baseHeight;
+            const yCenter = h / 2;
+
+            let peaks = audioBuffer ? getPeaks(w) : generateDummyPeaks(w);
+            if (peaks.length === 0) return;
+
+            if (isExporting) {
+                canvas.width = w * dpr;
+                canvas.height = h * dpr;
+                
+                updateOffscreenBuffer(w, h, dpr, yCenter, peaks);
+                
+                ctx.save();
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                
+                const showBg = checkCanvasBg.checked;
+                if (showBg || exportFormat === 'jpg') {
+                    ctx.fillStyle = showBg ? colorCanvasBg.value : '#0c101d';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                }
+
+                ctx.drawImage(offscreenCanvas, 0, 0);
+                
+                // Piirretään kommentit tiedostoon mukaan
+                ctx.scale(dpr, dpr);
+                comments.forEach(comment => {
+                    const x = comment.ratioX * w;
+                    const y = comment.ratioY * h;
+                    drawCommentBubble(ctx, comment.text, x, y);
+                });
+                ctx.restore();
+                
+                isOffscreenDirty = true;
+                return;
+            }
+
+            updateCanvasSize();
+
+            if (isOffscreenDirty) {
+                updateOffscreenBuffer(w, h, dpr, yCenter, peaks);
+            }
+
+            ctx.save();
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(offscreenCanvas, 0, 0);
+            
+            ctx.scale(dpr, dpr);
+
+            // D. KOMMENTIT
+            comments.forEach(comment => {
+                const x = comment.ratioX * w;
+                const y = comment.ratioY * h;
+                drawCommentBubble(ctx, comment.text, x, y);
+            });
+
+            // E. PLAYHEAD
+            let progress = 0;
+            if (audioElement.duration) {
+                progress = audioElement.currentTime / audioElement.duration;
+            }
+            const playheadX = progress * w;
+
+            ctx.save();
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = '#f43f5e';
+            ctx.strokeStyle = '#f43f5e';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(playheadX, 0); ctx.lineTo(playheadX, h);
+            ctx.stroke();
+
+            ctx.fillStyle = '#f43f5e';
+            ctx.beginPath();
+            ctx.arc(playheadX, 10, 6, 0, Math.PI * 2);
+            ctx.arc(playheadX, h - 10, 6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+
+            ctx.restore();
+        }
+
+        // --- KOMMENTTIEN HALLINTA LISTANA ---
+        function updateCommentList() {
+            commentListContainer.innerHTML = '';
+            commentCountSpan.textContent = comments.length;
+
+            if (comments.length === 0) {
+                noCommentsMsg.classList.remove('hidden');
+                commentListContainer.appendChild(noCommentsMsg);
+                return;
+            } else {
+                noCommentsMsg.classList.add('hidden');
+            }
+
+            comments.forEach((comment, index) => {
+                const row = document.createElement('div');
+                row.className = 'flex flex-wrap items-center justify-between gap-2 bg-slate-900/60 p-2 rounded-lg border border-slate-800 text-[11px]';
+                const percentLabel = Math.round(comment.ratioX * 100);
+
+                row.innerHTML = `
+                    <div class="flex items-center gap-1.5">
+                        <span class="bg-indigo-950 text-indigo-300 font-semibold px-1.5 py-0.5 rounded text-[9px] font-mono">${percentLabel}%</span>
+                        <input type="text" value="${comment.text}" class="bg-slate-800 border border-slate-700 text-slate-100 rounded px-2 py-1 text-[11px] w-[110px] focus:outline-none focus:border-indigo-500" data-index="${index}">
+                    </div>
+                    <div class="flex items-center gap-1 flex-1 max-w-[100px]">
+                        <input type="range" min="0" max="100" value="${Math.round(comment.ratioY * 100)}" class="w-full h-1 bg-slate-700 rounded accent-pink-500" data-slider-index="${index}">
+                    </div>
+                    <button class="text-rose-400 hover:text-white text-[10px]" data-delete-index="${index}">Poista</button>
+                `;
+
+                row.querySelector('input[type="text"]').addEventListener('input', (e) => {
+                    comments[index].text = e.target.value;
+                    drawWaveform();
+                });
+
+                row.querySelector('input[type="range"]').addEventListener('input', (e) => {
+                    comments[index].ratioY = parseInt(e.target.value) / 100;
+                    drawWaveform();
+                });
+
+                row.querySelector('[data-delete-index]').addEventListener('click', () => {
+                    comments.splice(index, 1);
+                    updateCommentList();
+                    drawWaveform();
+                });
+
+                commentListContainer.appendChild(row);
+            });
+        }
+
+        // --- RAKENTEEN HALLINTA ---
+        function updateSectionList() {
+            sectionListContainer.innerHTML = '';
+            sectionCountSpan.textContent = songSections.length;
+
+            if (songSections.length === 0) {
+                noSectionsMsg.classList.remove('hidden');
+                sectionListContainer.appendChild(noSectionsMsg);
+                return;
+            } else {
+                noSectionsMsg.classList.add('hidden');
+            }
+
+            songSections.forEach((section, index) => {
+                const row = document.createElement('div');
+                row.className = 'flex flex-wrap sm:flex-nowrap items-center justify-between gap-1.5 bg-slate-900/60 p-2 rounded-lg border border-slate-800 text-[11px]';
+
+                row.innerHTML = `
+                    <div class="flex items-center gap-1">
+                        <input type="color" value="${section.color}" class="w-4 h-4 rounded cursor-pointer border-0 bg-transparent" data-sec-color-idx="${index}">
+                        <input type="text" value="${section.label}" class="bg-slate-800 border border-slate-700 text-slate-100 rounded px-1 py-0.5 text-[11px] w-[65px] focus:outline-none" data-sec-label-idx="${index}">
+                    </div>
+                    <div class="flex items-center gap-0.5">
+                        <span class="text-slate-500 text-[9px] font-mono">A:</span>
+                        <input type="number" min="0" max="100" value="${Math.round(section.startRatio * 100)}" class="w-8 bg-slate-800 border border-slate-700 rounded px-0.5 text-center focus:outline-none" data-sec-start-idx="${index}">
+                    </div>
+                    <div class="flex items-center gap-0.5">
+                        <span class="text-slate-500 text-[9px] font-mono">L:</span>
+                        <input type="number" min="0" max="100" value="${Math.round(section.endRatio * 100)}" class="w-8 bg-slate-800 border border-slate-700 rounded px-0.5 text-center focus:outline-none" data-sec-end-idx="${index}">
+                    </div>
+                    <button class="text-rose-400 text-[10px]" data-sec-del-idx="${index}">X</button>
+                `;
+
+                row.querySelector('[data-sec-color-idx]').addEventListener('input', (e) => {
+                    songSections[index].color = e.target.value;
+                    markOffscreenDirty();
+                    drawWaveform();
+                });
+
+                row.querySelector('[data-sec-label-idx]').addEventListener('input', (e) => {
+                    songSections[index].label = e.target.value;
+                    markOffscreenDirty();
+                    drawWaveform();
+                });
+
+                row.querySelector('[data-sec-start-idx]').addEventListener('input', (e) => {
+                    songSections[index].startRatio = Math.max(0, Math.min(100, parseInt(e.target.value))) / 100;
+                    markOffscreenDirty();
+                    drawWaveform();
+                });
+
+                row.querySelector('[data-sec-end-idx]').addEventListener('input', (e) => {
+                    songSections[index].endRatio = Math.max(0, Math.min(100, parseInt(e.target.value))) / 100;
+                    markOffscreenDirty();
+                    drawWaveform();
+                });
+
+                row.querySelector('[data-sec-del-idx]').addEventListener('click', () => {
+                    songSections.splice(index, 1);
+                    updateSectionList();
+                    markOffscreenDirty();
+                    drawWaveform();
+                });
+
+                sectionListContainer.appendChild(row);
+            });
+        }
+
+        btnAddSection.addEventListener('click', () => {
+            songSections.push({ startRatio: 0.8, endRatio: 1.0, label: "Osio", color: "#10b981" });
+            updateSectionList();
+            markOffscreenDirty();
+            drawWaveform();
+        });
+
+        // --- HZ-VÄRIEN HALLINTA ---
+        function updateHzList() {
+            hzListContainer.innerHTML = '';
+            hzCountSpan.textContent = hzRanges.length;
+
+            if (hzRanges.length === 0) {
+                noHzMsg.classList.remove('hidden');
+                hzListContainer.appendChild(noHzMsg);
+                return;
+            } else {
+                noHzMsg.classList.add('hidden');
+            }
+
+            hzRanges.forEach((range, index) => {
+                const row = document.createElement('div');
+                row.className = 'flex flex-wrap sm:flex-nowrap items-center justify-between gap-1.5 bg-slate-900/60 p-2 rounded-lg border border-slate-800 text-[11px]';
+
+                const sensVal = Math.round((1 - range.threshold) * 100);
+
+                row.innerHTML = `
+                    <div class="flex items-center gap-1">
+                        <input type="color" value="${range.color}" class="w-4 h-4 rounded cursor-pointer border-0 bg-transparent" data-hz-color-idx="${index}">
+                        <input type="text" value="${range.label}" class="bg-slate-800 border border-slate-700 text-slate-100 rounded px-1 py-0.5 text-[11px] w-[50px] focus:outline-none" data-hz-label-idx="${index}">
+                    </div>
+                    <div class="flex items-center gap-0.5">
+                        <span class="text-slate-500 text-[9px] font-mono">Hz:</span>
+                        <input type="number" min="20" max="20000" value="${range.minHz}" class="w-11 bg-slate-800 border border-slate-700 rounded px-0.5 text-[10px] text-center focus:outline-none" data-hz-min-idx="${index}">
+                        <span class="text-slate-500">-</span>
+                        <input type="number" min="20" max="20000" value="${range.maxHz}" class="w-11 bg-slate-800 border border-slate-700 rounded px-0.5 text-[10px] text-center focus:outline-none" data-hz-max-idx="${index}">
+                    </div>
+                    <div class="flex items-center gap-1 w-12" title="Värireagointi (Herkkyys)">
+                        <span class="text-slate-500 text-[9px] font-mono">Sens:</span>
+                        <input type="range" min="0" max="100" value="${sensVal}" class="w-full h-1 bg-slate-700 rounded accent-teal-500" data-hz-thresh-idx="${index}">
+                    </div>
+                    <button class="text-rose-400 text-[10px]" data-hz-del-idx="${index}">X</button>
+                `;
+
+                row.querySelector('[data-hz-color-idx]').addEventListener('input', (e) => {
+                    hzRanges[index].color = e.target.value;
+                    markOffscreenDirty();
+                    drawWaveform();
+                });
+
+                row.querySelector('[data-hz-label-idx]').addEventListener('input', (e) => {
+                    hzRanges[index].label = e.target.value;
+                    markOffscreenDirty();
+                    drawWaveform();
+                });
+
+                row.querySelector('[data-hz-min-idx]').addEventListener('input', (e) => {
+                    hzRanges[index].minHz = parseInt(e.target.value) || 20;
+                    markOffscreenDirty();
+                    drawWaveform();
+                });
+
+                row.querySelector('[data-hz-max-idx]').addEventListener('input', (e) => {
+                    hzRanges[index].maxHz = parseInt(e.target.value) || 20000;
+                    markOffscreenDirty();
+                    drawWaveform();
+                });
+
+                row.querySelector('[data-hz-thresh-idx]').addEventListener('input', (e) => {
+                    hzRanges[index].threshold = (100 - parseInt(e.target.value)) / 100;
+                    markOffscreenDirty();
+                    drawWaveform();
+                });
+
+                row.querySelector('[data-hz-del-idx]').addEventListener('click', () => {
+                    hzRanges.splice(index, 1);
+                    updateHzList();
+                    markOffscreenDirty();
+                    drawWaveform();
+                });
+
+                hzListContainer.appendChild(row);
+            });
+        }
+
+        btnAddHz.addEventListener('click', () => {
+            hzRanges.push({ minHz: 250, maxHz: 4000, color: "#eab308", threshold: 0.0, label: "Keskialue" });
+            updateHzList();
+            markOffscreenDirty();
+            drawWaveform();
+        });
+
+        // SEEKING JA ZOOM HIIRI-RULLALLA
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const zoomSpeed = 0.08;
+            if (e.deltaY < 0) {
+                zoom = Math.min(zoom * (1 + zoomSpeed), 15.0);
+            } else {
+                zoom = Math.max(zoom * (1 - zoomSpeed), 1.0);
+            }
+            markOffscreenDirty();
+            updateCanvasSize();
+            if (audioBuffer) analyzeFrequencyContent(baseWidth * zoom);
+            else generateDummySpectrogram(baseWidth * zoom);
+            drawWaveform();
+        });
+
+        canvas.addEventListener('dblclick', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const clickX = e.clientX - rect.left;
+            const clickY = e.clientY - rect.top;
+
+            const ratioX = clickX / rect.width;
+            const ratioY = clickY / rect.height;
+
+            const commentText = prompt("Lisää kommentti tai hymiö tähän kohtaan:");
+            if (commentText) {
+                const duration = audioBuffer ? audioBuffer.duration : (audioElement.duration || 180);
+                comments.push({ 
+                    ratioX, 
+                    ratioY, 
+                    text: commentText,
+                    time: ratioX * duration 
+                });
+                updateCommentList();
+                drawWaveform();
+            }
+        });
+
+        // JSON TALLENNUS JA LATAUS
+        btnSaveJson.addEventListener('click', () => {
+            const config = {
+                baseWidth, baseHeight, zoom, gradientDirection, amplitudeScale,
+                color1: color1.value, color2: color2.value, color3: color3.value,
+                glowSize, glowColor: colorGlow.value,
+                showMiniWaveform, miniScale,
+                miniColor1: miniColor1.value, miniColor2: miniColor2.value, miniColor3: miniColor3.value,
+                miniGlowSize, miniGlowColor: miniColorGlow.value,
+                commentFontFamily: selectFontFamily.value,
+                commentFontSize: sliderFontSize.value,
+                commentIsBold: checkFontBold.checked,
+                commentIsItalic: checkFontItalic.checked,
+                commentTextColor: colorFontText.value,
+                commentRotation: parseInt(sliderCommentRotation.value),
+                showCommentBg: checkCommentBg.checked,
+                commentBgColor: colorCommentBg.value,
+                renderQuality: parseFloat(sliderRenderQuality.value),
+                showCanvasBg: checkCanvasBg.checked,
+                canvasBgColor: colorCanvasBg.value,
+                comments, songSections, hzRanges
+            };
+
+            const jsonString = JSON.stringify(config, null, 2);
+            const blob = new Blob([jsonString], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            
+            const rawName = fileNameSpan.textContent || "esimerkki";
+            const cleanName = rawName.replace(/\.[^/.]+$/, "");
+            
+            const link = document.createElement('a');
+            link.download = `${cleanName}-waveform.json`;
+            link.href = url;
+            link.click();
+            URL.revokeObjectURL(url);
+        });
+
+        jsonUpload.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                try {
+                    const config = JSON.parse(evt.target.result);
+                    
+                    if (config.baseWidth) baseWidth = config.baseWidth;
+                    if (config.baseHeight) baseHeight = config.baseHeight;
+                    if (config.zoom) zoom = config.zoom;
+                    if (config.gradientDirection) {
+                        gradientDirection = config.gradientDirection;
+                        selectGradientDir.value = gradientDirection;
+                    }
+                    if (config.amplitudeScale !== undefined) {
+                        amplitudeScale = config.amplitudeScale;
+                        sliderAmplitude.value = amplitudeScale;
+                        valAmplitude.textContent = `${amplitudeScale.toFixed(1)}x`;
+                    }
+                    if (config.color1) color1.value = config.color1;
+                    if (config.color2) color2.value = config.color2;
+                    if (config.color3) color3.value = config.color3;
+                    if (config.glowSize !== undefined) glowSize = config.glowSize;
+                    if (config.glowColor) colorGlow.value = config.glowColor;
+                    
+                    if (config.showMiniWaveform !== undefined) {
+                        showMiniWaveform = config.showMiniWaveform;
+                        if (showMiniWaveform) {
+                            btnToggleMini.textContent = "Piilota";
+                            btnToggleMini.className = "bg-rose-600 hover:bg-rose-500 text-white font-medium px-3 py-1 rounded transition text-[11px]";
+                            miniSettingsPanel.classList.remove('opacity-50', 'pointer-events-none');
+                        } else {
+                            btnToggleMini.textContent = "Ota käyttöön";
+                            btnToggleMini.className = "bg-indigo-600 hover:bg-indigo-500 text-white font-medium px-3 py-1 rounded transition text-[11px]";
+                            miniSettingsPanel.classList.add('opacity-50', 'pointer-events-none');
+                        }
+                    }
+                    if (config.miniScale !== undefined) miniScale = config.miniScale;
+                    if (config.miniColor1) miniColor1.value = config.miniColor1;
+                    if (config.miniColor2) miniColor2.value = config.miniColor2;
+                    if (config.miniColor3) miniColor3.value = config.miniColor3;
+                    if (config.miniGlowSize !== undefined) miniGlowSize = config.miniGlowSize;
+                    if (config.miniGlowColor) miniColorGlow.value = config.miniGlowColor;
+                    
+                    if (config.commentFontFamily) selectFontFamily.value = config.commentFontFamily;
+                    if (config.commentFontSize) {
+                        sliderFontSize.value = config.commentFontSize;
+                        valFontSize.textContent = `${config.commentFontSize} px`;
+                    }
+                    if (config.commentIsBold !== undefined) checkFontBold.checked = config.commentIsBold;
+                    if (config.commentIsItalic !== undefined) checkFontItalic.checked = config.commentIsItalic;
+                    if (config.commentTextColor) colorFontText.value = config.commentTextColor;
+                    
+                    if (config.commentRotation !== undefined) {
+                        sliderCommentRotation.value = config.commentRotation;
+                        valCommentRotation.textContent = `${config.commentRotation}°`;
+                    }
+                    if (config.showCommentBg !== undefined) checkCommentBg.checked = config.showCommentBg;
+                    if (config.commentBgColor) colorCommentBg.value = config.commentBgColor;
+                    
+                    if (config.renderQuality !== undefined) {
+                        sliderRenderQuality.value = config.renderQuality;
+                        valRenderQuality.textContent = `${config.renderQuality}x`;
+                    }
+                    if (config.showCanvasBg !== undefined) checkCanvasBg.checked = config.showCanvasBg;
+                    if (config.canvasBgColor !== undefined) colorCanvasBg.value = config.canvasBgColor;
+
+                    if (config.comments) comments = config.comments;
+                    if (config.songSections) songSections = config.songSections;
+                    if (config.hzRanges) hzRanges = config.hzRanges;
+
+                    sliderWidth.value = baseWidth;
+                    valWidth.textContent = `${baseWidth} px`;
+                    sliderHeight.value = baseHeight;
+                    valHeight.textContent = `${baseHeight} px`;
+                    sliderGlow.value = glowSize;
+                    valGlow.textContent = `${glowSize} px`;
+
+                    sliderMiniScale.value = Math.round(miniScale * 100);
+                    valMiniScale.textContent = `${Math.round(miniScale * 100)} %`;
+                    sliderMiniGlow.value = miniGlowSize;
+                    valMiniGlow.textContent = `${miniGlowSize} px`;
+
+                    recalculateCommentRatios();
+                    markOffscreenDirty();
+                    updateCanvasSize();
+                    updateCommentList();
+                    updateSectionList();
+                    updateHzList();
+                    if (audioBuffer) analyzeFrequencyContent(baseWidth * zoom);
+                    else generateDummySpectrogram(baseWidth * zoom);
+                    drawWaveform();
+                } catch (err) {
+                    alert("Virhe JSON-tiedoston latauksessa: " + err.message);
+                }
+            };
+            reader.readAsText(file);
+        });
+
+        // KUVAN EXPORT
+        function triggerDownload(format) {
+            const w = baseWidth * zoom;
+
+            if (audioBuffer) analyzeFrequencyContent(w);
+            else generateDummySpectrogram(w);
+
+            drawWaveform(true, format);
+
+            const mimeType = format === 'png' ? 'image/png' : 'image/jpeg';
+            const fileExtension = format === 'png' ? 'png' : 'jpg';
+
+            const dataUrl = canvas.toDataURL(mimeType, 1.0);
+            const link = document.createElement('a');
+            
+            const rawName = fileNameSpan.textContent || "esimerkki";
+            const cleanName = rawName.replace(/\.[^/.]+$/, "");
+            
+            link.download = `aaltomuoto-${cleanName}.${fileExtension}`;
+            link.href = dataUrl;
+            link.click();
+
+            markOffscreenDirty();
+            if (audioBuffer) analyzeFrequencyContent(w);
+            else generateDummySpectrogram(w);
+
+            drawWaveform(false);
+        }
+
+        btnDownloadPng.addEventListener('click', () => triggerDownload('png'));
+        btnDownloadJpg.addEventListener('click', () => triggerDownload('jpg'));
+    </script>
+</body>
+</html>
